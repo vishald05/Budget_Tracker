@@ -1,37 +1,59 @@
-import React, { useState, useEffect } from 'react';
-import { ref, onValue } from 'firebase/database';
-import { db } from '../firebase';
+import React, { useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Download, FileJson } from 'lucide-react';
+import { Download, FileJson, Pencil, Save, Trash2, X } from 'lucide-react';
+import { useLedger } from '../hooks/useLedger';
 
 const History = ({ user }) => {
-    const [transactions, setTransactions] = useState([]);
+    const { transactions, updateTransaction, deleteTransaction } = useLedger(user);
     const [typeFilter, setTypeFilter] = useState('all'); // all, expense, income
+    const [editing, setEditing] = useState(null);
+    const [error, setError] = useState('');
     
     // New States for Time-filtering & Charts
     const [dateRangeFilter, setDateRangeFilter] = useState('all'); // all, thisMonth, lastMonth, custom
     const [customRange, setCustomRange] = useState({ start: '', end: '' });
     const [chartGrouping, setChartGrouping] = useState('month'); // day, week, month, year
 
-    useEffect(() => {
-        if (!user) return;
-        const txRef = ref(db, `transactions/${user.uid}`);
-        const unsubscribe = onValue(txRef, (snapshot) => {
-            const data = snapshot.val();
-            if (data) {
-                const loadedTransactions = Object.entries(data).map(([id, val]) => ({
-                    id,
-                    ...val
-                }));
-                // Sort descending by timestamp
-                loadedTransactions.sort((a, b) => b.timestamp - a.timestamp);
-                setTransactions(loadedTransactions);
-            } else {
-                setTransactions([]);
-            }
+    const startEditing = (transaction) => {
+        setError('');
+        setEditing({
+            id: transaction.id,
+            amount: String(transaction.amount),
+            category: transaction.category,
+            type: transaction.type,
         });
-        return () => unsubscribe();
-    }, [user]);
+    };
+
+    const saveEdit = async () => {
+        if (!editing) return;
+        if (!editing.category.trim() || !Number.isFinite(Number(editing.amount)) || Number(editing.amount) <= 0) {
+            setError('Enter a category and a valid amount greater than zero.');
+            return;
+        }
+        try {
+            await updateTransaction(editing.id, {
+                amount: Number(editing.amount),
+                category: editing.category.trim(),
+                type: editing.type,
+            });
+            setEditing(null);
+            setError('');
+        } catch (saveError) {
+            console.error('Could not update transaction:', saveError);
+            setError('Could not update this transaction. Please try again.');
+        }
+    };
+
+    const removeTransaction = async (id) => {
+        if (!window.confirm('Delete this transaction?')) return;
+        try {
+            await deleteTransaction(id);
+            setError('');
+        } catch (deleteError) {
+            console.error('Could not delete transaction:', deleteError);
+            setError('Could not delete this transaction. Please try again.');
+        }
+    };
 
     // Filtering Logic
     const filteredTransactions = transactions.filter(tx => {
@@ -139,6 +161,7 @@ const History = ({ user }) => {
             
             <div className="surface surface-pad">
                 <div className="section-heading"><h2>Filter the record</h2><span className="eyebrow">Controls</span></div>
+                {error && <p className="alert">{error}</p>}
                 
                 <div className="history-toolbar">
                     {/* Basic Type Filter */}
@@ -249,21 +272,40 @@ const History = ({ user }) => {
                                     <th className="py-3 px-4 text-gray-700 dark:text-gray-300 font-semibold">Category</th>
                                     <th className="py-3 px-4 text-gray-700 dark:text-gray-300 font-semibold">Type</th>
                                     <th className="py-3 px-4 text-gray-700 dark:text-gray-300 font-semibold text-right">Amount</th>
+                                    <th className="py-3 px-4 text-gray-700 dark:text-gray-300 font-semibold">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {filteredTransactions.map(tx => (
                                     <tr key={tx.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
                                         <td className="py-4 px-4 text-gray-600 dark:text-gray-400 whitespace-nowrap">{tx.date}</td>
-                                        <td className="py-4 px-4 text-gray-800 dark:text-gray-200 font-medium">{tx.category}</td>
-                                        <td className="py-4 px-4">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${tx.type === 'expense' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'}`}>
-                                                {tx.type}
-                                            </span>
-                                        </td>
-                                        <td className={`py-4 px-4 text-right font-bold whitespace-nowrap ${tx.type === 'expense' ? 'text-red-500 dark:text-red-400' : 'text-green-500 dark:text-green-400'}`}>
-                                            {tx.type === 'expense' ? '-' : '+'}₹{Number(tx.amount).toFixed(2)}
-                                        </td>
+                                        {editing?.id === tx.id ? (
+                                            <>
+                                                <td className="py-4 px-4"><input aria-label="Edit category" value={editing.category} onChange={(event) => setEditing({ ...editing, category: event.target.value })} /></td>
+                                                <td className="py-4 px-4"><select aria-label="Edit type" value={editing.type} onChange={(event) => setEditing({ ...editing, type: event.target.value })}><option value="expense">Expense</option><option value="income">Income</option></select></td>
+                                                <td className="py-4 px-4"><input aria-label="Edit amount" type="number" min="0.01" step="0.01" value={editing.amount} onChange={(event) => setEditing({ ...editing, amount: event.target.value })} /></td>
+                                                <td className="py-4 px-4"><div className="row-actions">
+                                                    <button type="button" className="row-action" onClick={saveEdit} aria-label="Save transaction"><Save size={16} /></button>
+                                                    <button type="button" className="row-action" onClick={() => setEditing(null)} aria-label="Cancel editing"><X size={16} /></button>
+                                                </div></td>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <td className="py-4 px-4 text-gray-800 dark:text-gray-200 font-medium">{tx.category}</td>
+                                                <td className="py-4 px-4">
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${tx.type === 'expense' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'}`}>
+                                                        {tx.type}
+                                                    </span>
+                                                </td>
+                                                <td className={`py-4 px-4 text-right font-bold whitespace-nowrap ${tx.type === 'expense' ? 'text-red-500 dark:text-red-400' : 'text-green-500 dark:text-green-400'}`}>
+                                                    {tx.type === 'expense' ? '-' : '+'}₹{Number(tx.amount).toFixed(2)}
+                                                </td>
+                                                <td className="py-4 px-4"><div className="row-actions">
+                                                    <button type="button" className="row-action" onClick={() => startEditing(tx)} aria-label={`Edit ${tx.category}`}><Pencil size={16} /></button>
+                                                    <button type="button" className="row-action danger" onClick={() => removeTransaction(tx.id)} aria-label={`Delete ${tx.category}`}><Trash2 size={16} /></button>
+                                                </div></td>
+                                            </>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>

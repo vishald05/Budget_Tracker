@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3, Bot, Moon, PieChart, Sun } from 'lucide-react';
 
-const Landing = () => {
+const Landing = ({ onTryDemo }) => {
     const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
     useEffect(() => {
         const observer = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
@@ -22,6 +22,7 @@ const Landing = () => {
                 <button onClick={toggleTheme} className="icon-button" title="Toggle dark mode" aria-label="Toggle dark mode">{isDark ? <Sun size={18} /> : <Moon size={18} />}</button>
                 <Link to="/login">Sign in</Link>
                 <Link to="/register" className="primary-button">Create account</Link>
+                <button type="button" onClick={onTryDemo} className="secondary-button">Try demo</button>
             </div>
         </header>
         <main>
@@ -30,7 +31,8 @@ const Landing = () => {
                     <span className="eyebrow">A personal money log</span>
                     <h1>Make room for what <em>matters.</em></h1>
                     <p>BudgetTracker gives every rupee a place. Record spending without friction, see your patterns clearly, and make decisions from your own numbers.</p>
-                    <Link to="/register" className="primary-button">Start your ledger <ArrowRight size={17} /></Link>
+                    <button type="button" onClick={onTryDemo} className="primary-button">Try the interactive demo <ArrowRight size={17} /></button>
+                    <p className="landing-signup">Want to keep your progress? <Link to="/register">Create a free account</Link></p>
                 </div>
                 <div className="landing-visual" aria-label="Example ledger summary">
                     <span className="eyebrow">This month</span>

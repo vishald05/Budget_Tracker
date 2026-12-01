@@ -1,36 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Sun, Moon } from 'lucide-react';
 import { signOut } from 'firebase/auth';
-import { ref, onValue } from 'firebase/database';
-import { auth, db } from '../firebase';
+import { auth } from '../firebase';
+import { useLedger } from '../hooks/useLedger';
 
-const Navbar = ({ user }) => {
+const Navbar = ({ user, isDemo, onExitDemo }) => {
     const navigate = useNavigate();
-    const [summary, setSummary] = useState({ income: 0, expense: 0, balance: 0 });
+    const { transactions } = useLedger(user);
     const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
-
-    useEffect(() => {
-        if (!user) return;
-        const txRef = ref(db, `transactions/${user.uid}`);
-        const unsubscribe = onValue(txRef, (snapshot) => {
-            const data = snapshot.val();
-            let totalInc = 0;
-            let totalExp = 0;
-            if (data) {
-                Object.values(data).forEach(tx => {
-                    if (tx.type === 'income') totalInc += tx.amount;
-                    else if (tx.type === 'expense') totalExp += tx.amount;
-                });
-            }
-            setSummary({
-                income: totalInc,
-                expense: totalExp,
-                balance: totalInc - totalExp
-            });
-        });
-        return () => unsubscribe();
-    }, [user]);
+    const summary = transactions.reduce((totals, transaction) => {
+        if (transaction.type === 'income') totals.income += Number(transaction.amount);
+        else if (transaction.type === 'expense') totals.expense += Number(transaction.amount);
+        return totals;
+    }, { income: 0, expense: 0 });
+    summary.balance = summary.income - summary.expense;
 
     const toggleTheme = () => {
         if (isDark) {
@@ -45,6 +29,12 @@ const Navbar = ({ user }) => {
     };
 
     const handleLogout = async () => {
+        if (isDemo) {
+            onExitDemo();
+            navigate('/login');
+            return;
+        }
+
         try {
             await signOut(auth);
             navigate('/');
@@ -53,7 +43,7 @@ const Navbar = ({ user }) => {
         }
     };
 
-    const displayName = user?.displayName || user?.email?.split('@')[0] || 'User';
+    const displayName = isDemo ? 'Guest demo' : (user?.displayName || user?.email?.split('@')[0] || 'User');
 
     return (
         <nav className="site-header">
@@ -69,7 +59,7 @@ const Navbar = ({ user }) => {
                         <button onClick={toggleTheme} className="icon-button" title="Toggle dark mode" aria-label="Toggle dark mode">
                             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
                         </button>
-                        <button onClick={handleLogout} className="icon-button" title="Log out" aria-label="Log out">
+                        <button onClick={handleLogout} className="icon-button" title={isDemo ? 'Exit demo' : 'Log out'} aria-label={isDemo ? 'Exit demo' : 'Log out'}>
                             <LogOut size={18} />
                         </button>
                     </div>

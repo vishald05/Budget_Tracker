@@ -1,38 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Plus } from 'lucide-react';
-import { ref, onValue, push } from 'firebase/database';
-import { db } from '../firebase';
+import { useLedger } from '../hooks/useLedger';
 
 const Dashboard = ({ user }) => {
-    const [transactions, setTransactions] = useState([]);
+    const { transactions, addTransaction } = useLedger(user);
     const [amount, setAmount] = useState('');
     const [category, setCategory] = useState('');
     const [type, setType] = useState('expense'); 
+    const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (!user) return;
-        const txRef = ref(db, `transactions/${user.uid}`);
-        const unsubscribe = onValue(txRef, (snapshot) => {
-            const data = snapshot.val();
-            if (data) {
-                const loadedTransactions = Object.entries(data).map(([id, val]) => ({
-                    id,
-                    ...val
-                }));
-                // Sort descending by timestamp
-                loadedTransactions.sort((a, b) => b.timestamp - a.timestamp);
-                setTransactions(loadedTransactions);
-            } else {
-                setTransactions([]);
-            }
-        });
-        return () => unsubscribe();
-    }, [user]);
-
-    const handleAdd = (e) => {
+    const handleAdd = async (e) => {
         e.preventDefault();
-        if (!amount || !category || !user) return;
+        if (!amount || !category) return;
         
         const newTx = {
             amount: parseFloat(amount),
@@ -42,11 +22,15 @@ const Dashboard = ({ user }) => {
             timestamp: Date.now()
         };
         
-        const txRef = ref(db, `transactions/${user.uid}`);
-        push(txRef, newTx);
-        
-        setAmount('');
-        setCategory('');
+        try {
+            await addTransaction(newTx);
+            setError('');
+            setAmount('');
+            setCategory('');
+        } catch (addError) {
+            console.error('Could not add transaction:', addError);
+            setError('Could not add this transaction. Please try again.');
+        }
     };
 
     const expenseData = transactions
@@ -71,6 +55,7 @@ const Dashboard = ({ user }) => {
                 <div className="surface surface-pad">
                     <div className="section-heading"><h2>New transaction</h2><span className="eyebrow">Quick entry</span></div>
                     <form onSubmit={handleAdd} className="form-grid">
+                        {error && <p className="alert">{error}</p>}
                         <div className="field">
                             <label>Transaction type</label>
                             <div className="type-switch">

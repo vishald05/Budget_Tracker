@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebase';
 
-const Login = () => {
+const Login = ({ onTryDemo }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -41,6 +41,11 @@ const Login = () => {
                 
                 <button type="submit" className="primary-button">Sign in
                 </button>
+
+                <button type="button" className="secondary-button" onClick={() => {
+                    onTryDemo();
+                    navigate('/');
+                }}>Try Demo — no account needed</button>
                 
                 <p className="auth-footer">Don't have an account? <Link to="/register" className="auth-link">Create one</Link>
                 </p>

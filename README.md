@@ -8,7 +8,8 @@ A modern, serverless, and highly interactive Budget Tracking application designe
 
 ### 🔐 Authentication & Security
 * **User Accounts:** Secure email and password registration/login handled by Firebase.
-* **Protected Routes:** Application data is exclusively accessible to authenticated users.
+* **Protected Routes:** Personal financial records are exclusively accessible to authenticated users.
+* **Guest Demo Mode:** Explore the dashboard, transaction history, and AI advisor with sample data. Demo changes are stored only in the current browser session and are discarded when the demo ends or a fresh demo is started.
 * **Password Recovery:** Built-in "Forgot Password" functionality.
 * **Data Privacy:** Users only have access to their own transaction ledgers via Firebase Security Rules.
 

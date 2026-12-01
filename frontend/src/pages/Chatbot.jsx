@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ref, get } from 'firebase/database';
-import { db } from '../firebase';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Send, Bot, User as UserIcon, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { useLedger } from '../hooks/useLedger';
 
 // Initialize Gemini
 const genAI = new GoogleGenerativeAI(import.meta.env.VITE_GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+const model = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
 
 const Chatbot = ({ user }) => {
     const [messages, setMessages] = useState([
@@ -15,8 +14,14 @@ const Chatbot = ({ user }) => {
     ]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [transactionData, setTransactionData] = useState([]);
+    const { transactions } = useLedger(user);
     const messagesEndRef = useRef(null);
+    const transactionData = transactions.map(({ date, type, category, amount }) => ({
+        date,
+        type,
+        category,
+        amount,
+    }));
 
     // Auto-scroll to latest message
     const scrollToBottom = () => {
@@ -26,28 +31,6 @@ const Chatbot = ({ user }) => {
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
-
-    // Load recent transaction data on mount
-    useEffect(() => {
-        if (!user) return;
-        const fetchTransactions = async () => {
-            const txRef = ref(db, `transactions/${user.uid}`);
-            const snapshot = await get(txRef);
-            if (snapshot.exists()) {
-                const data = snapshot.val();
-                const loaded = Object.values(data).map(tx => ({
-                    date: tx.date,
-                    type: tx.type,
-                    category: tx.category,
-                    amount: tx.amount
-                }));
-                // Sort by new
-                loaded.sort((a, b) => new Date(b.date) - new Date(a.date));
-                setTransactionData(loaded);
-            }
-        };
-        fetchTransactions();
-    }, [user]);
 
     const handleSend = async (e) => {
         e.preventDefault();
